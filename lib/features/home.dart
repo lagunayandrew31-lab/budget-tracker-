@@ -109,7 +109,6 @@ class _SafeToSpendRing extends ConsumerWidget {
                         style: theme.textTheme.headlineSmall
                             ?.copyWith(color: over ? scheme.error : null, fontFeatures: moneyFigures)),
                   ),
-                  if (days != null) Text(days == 1 ? 'Last day' : '$days days left', style: muted),
                 ]),
               ),
             ),
