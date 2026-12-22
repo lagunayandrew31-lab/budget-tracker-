@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/widgets.dart';
 import '../data/db.dart';
 import '../providers.dart';
+import 'assistant.dart';
 import 'categories.dart';
 import 'legal.dart';
 
@@ -34,6 +35,7 @@ class SettingsScreen extends ConsumerWidget {
       await AppDb.clearAll();
       await ref.read(customCategoriesProvider.notifier).clear();
       ref.read(peopleProvider.notifier).clear();
+      ref.read(chatProvider.notifier).clear();
     } catch (_) {
       message = 'Some data could not be cleared. Please try again.';
     }

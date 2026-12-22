@@ -1,5 +1,8 @@
 {
   "name": "budget-tracker",
+  "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist" }
+  "assets": { "directory": "./dist" },
+  // Slows down anyone guessing the chat passcode or running up the AI bill.
+  "ratelimits": [{ "name": "CHAT_LIMIT", "namespace_id": "1001", "simple": { "limit": 15, "period": 60 } }]
 }

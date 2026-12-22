@@ -5,6 +5,7 @@ import '../core/theme.dart';
 import '../core/widgets.dart';
 import '../models/models.dart';
 import '../providers.dart';
+import 'assistant.dart';
 import 'budgets.dart';
 import 'search.dart';
 import 'transactions.dart';
@@ -21,6 +22,8 @@ class HomeScreen extends ConsumerWidget {
       onRetry: () => ref.invalidate(txProvider),
       builder: (list) => PageList(bottom: 96, children: [
         const SearchBarButton(),
+        const SizedBox(height: 8),
+        const AssistantButton(),
         const SizedBox(height: 16),
         Row(children: [
           Expanded(child: _Stat(Icons.arrow_upward, 'Income', total(list, 'income'), income)),

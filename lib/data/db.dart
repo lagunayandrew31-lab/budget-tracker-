@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:sqflite_common_ffi_web/sqflite_ffi_web.dart';
 import '../models/models.dart';
+import 'assistant_api.dart' show DayTotal;
 
 class AppDb {
   static Future<Database>? _db;
@@ -134,7 +135,21 @@ class AppDb {
     return rows.map(Tx.fromMap).toList();
   }
 
-  static Future<void> insertTx(Tx t) async => (await db).insert('transactions', t.toMap());
+  static Future<int> insertTx(Tx t) async => (await db).insert('transactions', t.toMap());
+
+  static Future<List<DayTotal>> dayTotals() async {
+    final rows = await (await db).rawQuery('SELECT substr(date, 1, 10) AS day, type, category, SUM(amount) AS amount '
+        'FROM transactions WHERE excluded = 0 GROUP BY day, type, category');
+    return [
+      for (final r in rows)
+        (
+          day: DateTime.parse(r['day'] as String),
+          type: r['type'] as String,
+          category: r['category'] as String,
+          amount: r['amount'] as int
+        ),
+    ];
+  }
 
   static Future<Tx?> transaction(int id) async {
     final rows = await (await db).query('transactions', where: 'id = ?', whereArgs: [id]);

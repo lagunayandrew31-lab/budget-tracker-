@@ -102,12 +102,9 @@ final splitsProvider = FutureProvider.autoDispose.family<List<SplitShare>, int>(
 final searchProvider = FutureProvider.autoDispose.family<List<Tx>, String>((ref, q) => AppDb.search(q));
 
 /// Call after any change to transactions so every open screen shows it.
-void refreshTx(WidgetRef ref) {
-  ref.invalidate(txProvider);
-  ref.invalidate(txByIdProvider);
-  ref.invalidate(splitsProvider);
-  ref.invalidate(searchProvider);
-}
+void refreshTx(WidgetRef ref) => _txProviders.forEach(ref.invalidate);
+void refreshTxFrom(Ref ref) => _txProviders.forEach(ref.invalidate);
+final _txProviders = <ProviderOrFamily>[txProvider, txByIdProvider, splitsProvider, searchProvider];
 
 /// People the user splits expenses with.
 class PeopleNotifier extends Notifier<List<String>> {
