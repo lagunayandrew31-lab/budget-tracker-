@@ -1,12 +1,45 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../core/widgets.dart';
+import '../data/db.dart';
 import '../providers.dart';
 import 'categories.dart';
 import 'legal.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
+
+  Future<void> _clearAll(BuildContext context, WidgetRef ref) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final scheme = Theme.of(context).colorScheme;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        title: const Text('Clear all data?'),
+        content: const Text('This permanently deletes every transaction, budget and category you added, '
+            'in all months. It cannot be undone.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: scheme.error, foregroundColor: scheme.onError),
+            onPressed: () => Navigator.pop(d, true),
+            child: const Text('Delete everything'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    var message = 'All data cleared';
+    try {
+      await AppDb.clearAll();
+      await ref.read(customCategoriesProvider.notifier).clear();
+    } catch (_) {
+      message = 'Some data could not be cleared. Please try again.';
+    }
+    ref.invalidate(txProvider);
+    ref.invalidate(budgetsProvider);
+    messenger.showSnackBar(SnackBar(content: Text(message)));
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -53,6 +86,18 @@ class SettingsScreen extends ConsumerWidget {
             link(Icons.description_outlined, 'Terms and conditions',
                 const LegalScreen(title: 'Terms and conditions', sections: termsSections)),
           ]),
+        ),
+        const SizedBox(height: 12),
+        Panel(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: ListTile(
+            leading: const Icon(Icons.delete_forever_outlined),
+            title: const Text('Clear all data'),
+            subtitle: const Text('Delete every record on this device'),
+            iconColor: Theme.of(context).colorScheme.error,
+            textColor: Theme.of(context).colorScheme.error,
+            onTap: () => _clearAll(context, ref),
+          ),
         ),
         const SizedBox(height: 16),
         Text('Version 1.0.0',

@@ -57,6 +57,14 @@ class CustomCategoriesNotifier extends Notifier<Map<String, List<String>>> {
 
   void remove(String type, String name) => _save(type, state[type]!.where((c) => c != name).toList());
 
+  Future<void> clear() async {
+    state = const {'expense': [], 'income': []};
+    final prefs = ref.read(prefsProvider);
+    for (final type in state.keys) {
+      await prefs.remove(_key(type));
+    }
+  }
+
   void _save(String type, List<String> names) {
     state = {...state, type: names};
     ref.read(prefsProvider).setStringList(_key(type), names);
