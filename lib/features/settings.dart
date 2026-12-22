@@ -16,7 +16,7 @@ class SettingsScreen extends ConsumerWidget {
       context: context,
       builder: (d) => AlertDialog(
         title: const Text('Clear all data?'),
-        content: const Text('This permanently deletes every transaction, budget and category you added, '
+        content: const Text('This permanently deletes every transaction, budget, split, person and category you added, '
             'in all months. It cannot be undone.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(d, false), child: const Text('Cancel')),
@@ -33,10 +33,11 @@ class SettingsScreen extends ConsumerWidget {
     try {
       await AppDb.clearAll();
       await ref.read(customCategoriesProvider.notifier).clear();
+      ref.read(peopleProvider.notifier).clear();
     } catch (_) {
       message = 'Some data could not be cleared. Please try again.';
     }
-    ref.invalidate(txProvider);
+    refreshTx(ref);
     ref.invalidate(budgetsProvider);
     messenger.showSnackBar(SnackBar(content: Text(message)));
   }

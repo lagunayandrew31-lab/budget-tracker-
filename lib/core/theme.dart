@@ -4,21 +4,31 @@ import 'package:flutter/material.dart';
 const panelRadius = 16.0;
 const controlRadius = 10.0;
 
+/// Accents. Each is at least 3:1 against white so icons and charts stay visible.
+const income = Color(0xFF00A67A);
+const expense = Color(0xFFF0592B);
+const accentPurple = Color(0xFF8B3DEB);
+const accentAmber = Color(0xFFF5A937);
+
+/// Icon or initials color that stays readable on [background].
+Color onAccent(Color background) =>
+    background.computeLuminance() > 0.35 ? const Color(0xFF14171F) : Colors.white;
+
 ThemeData buildTheme(Brightness b) {
   final light = b == Brightness.light;
-  final scheme = ColorScheme.fromSeed(seedColor: const Color(0xFF1B7F4B), brightness: b).copyWith(
-    primary: light ? const Color(0xFF14693D) : const Color(0xFF7FD6A2),
-    // The deep green behind the balance and the add button.
-    primaryContainer: light ? const Color(0xFF123F2B) : const Color(0xFF1D4D36),
+  final scheme = ColorScheme.fromSeed(seedColor: income, brightness: b).copyWith(
+    primary: light ? const Color(0xFF00795A) : const Color(0xFF3FDDB0),
+    primaryContainer: light ? const Color(0xFF00795A) : const Color(0xFF006B50),
     onPrimaryContainer: Colors.white,
-    secondaryContainer: light ? const Color(0xFFD9EBE0) : const Color(0xFF2A3F34),
-    onSecondaryContainer: light ? const Color(0xFF123F2B) : const Color(0xFFD9EBE0),
-    // Page background, and the panels that sit on it.
-    surface: light ? const Color(0xFFF3F6F4) : const Color(0xFF0E1311),
-    surfaceContainerLow: light ? Colors.white : const Color(0xFF181F1C),
-    onSurface: light ? const Color(0xFF15201A) : const Color(0xFFE6ECE8),
-    onSurfaceVariant: light ? const Color(0xFF53605A) : const Color(0xFFA5B2AB),
-    outlineVariant: light ? const Color(0xFFDCE3DF) : const Color(0xFF2C3631),
+    secondaryContainer: light ? const Color(0xFFD5F5EA) : const Color(0xFF17443A),
+    onSecondaryContainer: light ? const Color(0xFF004D39) : const Color(0xFFD5F5EA),
+    // Page background, panels on it, and quiet fills such as fields and section bands.
+    surface: light ? Colors.white : const Color(0xFF101316),
+    surfaceContainerLow: light ? Colors.white : const Color(0xFF181C20),
+    surfaceContainerHigh: light ? const Color(0xFFF3F4F7) : const Color(0xFF22272C),
+    onSurface: light ? const Color(0xFF14171F) : const Color(0xFFECEEF1),
+    onSurfaceVariant: light ? const Color(0xFF5F6470) : const Color(0xFFA9AFB9),
+    outlineVariant: light ? const Color(0xFFE4E6EB) : const Color(0xFF30363C),
   );
   final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(controlRadius));
   final base = ThemeData(useMaterial3: true, colorScheme: scheme);
@@ -67,9 +77,9 @@ ThemeData buildTheme(Brightness b) {
     ),
     chipTheme: ChipThemeData(
       shape: shape,
-      backgroundColor: scheme.surfaceContainerLow,
+      backgroundColor: scheme.surfaceContainerHigh,
       selectedColor: scheme.primary,
-      side: BorderSide(color: scheme.outlineVariant),
+      side: BorderSide.none,
       showCheckmark: false,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
     ),

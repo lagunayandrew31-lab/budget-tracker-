@@ -5,7 +5,7 @@ import 'providers.dart';
 import 'features/home.dart';
 import 'features/transactions.dart';
 import 'features/budgets.dart';
-import 'features/reports.dart';
+import 'features/top_spend.dart';
 import 'features/settings.dart';
 
 class BudgetApp extends ConsumerWidget {
@@ -35,7 +35,7 @@ class _ShellState extends State<Shell> {
     (Icons.home_outlined, Icons.home, 'Home'),
     (Icons.receipt_long_outlined, Icons.receipt_long, 'History'),
     (Icons.savings_outlined, Icons.savings, 'Budgets'),
-    (Icons.bar_chart_outlined, Icons.bar_chart, 'Reports'),
+    (Icons.donut_large_outlined, Icons.donut_large, 'Top spend'),
     (Icons.settings_outlined, Icons.settings, 'Settings'),
   ];
   int _index = 0;
@@ -63,7 +63,7 @@ class _ShellState extends State<Shell> {
       HomeScreen(onSeeAll: () => _go(1)),
       const TransactionsScreen(),
       const BudgetsScreen(),
-      const ReportsScreen(),
+      const TopSpendScreen(),
       const SettingsScreen(),
     ]);
     return Scaffold(

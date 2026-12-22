@@ -91,16 +91,80 @@ final budgetsProvider = FutureProvider<List<Budget>>((ref) => AppDb.budgets(ref.
 final spentProvider = Provider<Map<String, int>>((ref) {
   final list = ref.watch(txProvider).maybeWhen(data: (d) => d, orElse: () => <Tx>[]);
   final m = <String, int>{};
-  for (final t in list.where((t) => t.type == 'expense')) {
+  for (final t in list.where((t) => t.type == 'expense' && !t.excluded)) {
     m[t.category] = (m[t.category] ?? 0) + t.amount;
   }
   return m;
 });
 
-int total(List<Tx> l, String type) => l.where((t) => t.type == type).fold(0, (a, t) => a + t.amount);
+final txByIdProvider = FutureProvider.autoDispose.family<Tx?, int>((ref, id) => AppDb.transaction(id));
+final splitsProvider = FutureProvider.autoDispose.family<List<SplitShare>, int>((ref, id) => AppDb.splits(id));
+final searchProvider = FutureProvider.autoDispose.family<List<Tx>, String>((ref, q) => AppDb.search(q));
+
+/// Call after any change to transactions so every open screen shows it.
+void refreshTx(WidgetRef ref) {
+  ref.invalidate(txProvider);
+  ref.invalidate(txByIdProvider);
+  ref.invalidate(splitsProvider);
+  ref.invalidate(searchProvider);
+}
+
+/// People the user splits expenses with.
+class PeopleNotifier extends Notifier<List<String>> {
+  static const _key = 'people';
+
+  @override
+  List<String> build() => ref.read(prefsProvider).getStringList(_key) ?? const [];
+
+  String? validate(String name) {
+    final n = CustomCategoriesNotifier.clean(name);
+    if (n.isEmpty) return 'Enter a name';
+    if (state.any((p) => p.toLowerCase() == n.toLowerCase())) return 'You already added this person';
+    return null;
+  }
+
+  void add(String name) => _save([...state, CustomCategoriesNotifier.clean(name)]);
+  void remove(String name) => _save(state.where((p) => p != name).toList());
+  void clear() => _save(const []);
+
+  void _save(List<String> names) {
+    state = names;
+    ref.read(prefsProvider).setStringList(_key, names);
+  }
+}
+
+final peopleProvider = NotifierProvider<PeopleNotifier, List<String>>(PeopleNotifier.new);
+
+/// What is left to spend: the month's budget if there is one, otherwise its income, minus expenses.
+class SafeToSpend {
+  final int base, spent;
+  final bool fromBudget;
+  const SafeToSpend(this.base, this.spent, {required this.fromBudget});
+
+  int get left => base - spent;
+  double get fraction => base <= 0 ? 0 : (left / base).clamp(0.0, 1.0);
+}
+
+final safeToSpendProvider = Provider<SafeToSpend>((ref) {
+  final txs = ref.watch(txProvider).valueOrNull ?? const <Tx>[];
+  final budget = (ref.watch(budgetsProvider).valueOrNull ?? const <Budget>[]).fold(0, (a, b) => a + b.limit);
+  return SafeToSpend(budget > 0 ? budget : total(txs, 'income'), total(txs, 'expense'), fromBudget: budget > 0);
+});
+
+/// Days remaining including today, or null when [month] is not the current month.
+int? daysLeft(DateTime month) {
+  final n = DateTime.now();
+  if (month.year != n.year || month.month != n.month) return null;
+  return DateTime(n.year, n.month + 1, 0).day - n.day + 1;
+}
+
+int total(List<Tx> l, String type) => l.where((t) => t.type == type && !t.excluded).fold(0, (a, t) => a + t.amount);
 
 final _fmt = NumberFormat.currency(locale: 'en_PH', symbol: '\u20B1');
 String money(int centavos) => _fmt.format(centavos / 100);
+
+/// An amount as the user would type it, for editing.
+String plainAmount(int centavos) => NumberFormat('0.##').format(centavos / 100);
 
 /// Reads a typed peso amount as centavos. Null when it is not a usable amount.
 int? parseCentavos(String text) {

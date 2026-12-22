@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+import '../core/theme.dart';
 import '../core/widgets.dart';
 import '../data/db.dart';
 import '../models/models.dart';
@@ -25,7 +26,7 @@ class _BudgetSheet extends ConsumerStatefulWidget {
 class _BudgetSheetState extends ConsumerState<_BudgetSheet> {
   final _form = GlobalKey<FormState>();
   late final _limit = TextEditingController(
-      text: widget.budget == null ? '' : NumberFormat('0.##').format(widget.budget!.limit / 100));
+      text: widget.budget == null ? '' : plainAmount(widget.budget!.limit));
   late String? _category = widget.budget?.category;
   bool _tried = false;
   bool _saving = false;
@@ -156,7 +157,7 @@ class _BudgetCard extends ConsumerWidget {
       padding: const EdgeInsets.fromLTRB(16, 8, 4, 16),
       child: Column(children: [
         Row(children: [
-          CategoryBadge(b.category),
+          CategoryBadge(b.category, color: over ? expense : income),
           const SizedBox(width: 12),
           Expanded(child: Text(b.category, style: theme.textTheme.titleMedium)),
           IconButton(

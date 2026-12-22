@@ -44,20 +44,12 @@ class CategoryGlyph extends StatelessWidget {
 
 class CategoryBadge extends StatelessWidget {
   final String category;
-  const CategoryBadge(this.category, {super.key});
+  final Color color;
+  const CategoryBadge(this.category, {super.key, required this.color});
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Container(
-      width: 40,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-          color: scheme.secondaryContainer, borderRadius: BorderRadius.circular(controlRadius)),
-      child: CategoryGlyph(category, color: scheme.onSecondaryContainer),
-    );
-  }
+  Widget build(BuildContext context) =>
+      IconTile(color: color, child: (on) => CategoryGlyph(category, color: on));
 }
 
 /// Pick a category, or type a new one.
@@ -72,9 +64,12 @@ class CategoryPicker extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scheme = Theme.of(context).colorScheme;
+    final known = ref.watch(categoriesProvider(type));
+    // An edited record can use a category that was removed since.
+    final cats = [...known, if (selected != null && !known.contains(selected)) selected!];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Wrap(spacing: 8, runSpacing: 4, children: [
-        for (final c in ref.watch(categoriesProvider(type)))
+        for (final c in cats)
           OptionChip(
             label: c,
             avatar: (color) => CategoryGlyph(c, color: color, size: 18),
@@ -86,7 +81,7 @@ class CategoryPicker extends ConsumerWidget {
           label: const Text('New category'),
           labelStyle: TextStyle(color: scheme.primary, fontWeight: FontWeight.w700),
           onPressed: () async {
-            final name = await showNewCategoryDialog(context, type);
+            final name = await showNewCategoryDialog(context, ref, type);
             if (name != null) onSelected(name);
           },
         ),
@@ -104,57 +99,16 @@ class CategoryPicker extends ConsumerWidget {
 }
 
 /// Saves the category and returns its name, or null if the user cancelled.
-Future<String?> showNewCategoryDialog(BuildContext context, String type) =>
-    showDialog<String>(context: context, builder: (_) => _NewCategoryDialog(type));
-
-class _NewCategoryDialog extends ConsumerStatefulWidget {
-  final String type;
-  const _NewCategoryDialog(this.type);
-  @override
-  ConsumerState<_NewCategoryDialog> createState() => _NewCategoryDialogState();
-}
-
-class _NewCategoryDialogState extends ConsumerState<_NewCategoryDialog> {
-  final _form = GlobalKey<FormState>();
-  final _name = TextEditingController();
-
-  @override
-  void dispose() {
-    _name.dispose();
-    super.dispose();
-  }
-
-  void _submit() {
-    if (!_form.currentState!.validate()) return;
-    ref.read(customCategoriesProvider.notifier).add(widget.type, _name.text);
-    Navigator.pop(context, CustomCategoriesNotifier.clean(_name.text));
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-        scrollable: true,
-        title: Text('New ${widget.type} category'),
-        content: Form(
-          key: _form,
-          child: TextFormField(
-            controller: _name,
-            autofocus: true,
-            maxLength: CustomCategoriesNotifier.maxLength,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            decoration: InputDecoration(
-              labelText: 'Category name',
-              hintText: widget.type == 'income' ? 'Freelance' : 'Pet care',
-            ),
-            validator: (v) => ref.read(customCategoriesProvider.notifier).validate(widget.type, v ?? ''),
-            onFieldSubmitted: (_) => _submit(),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          FilledButton(onPressed: _submit, child: const Text('Add category')),
-        ],
-      );
+Future<String?> showNewCategoryDialog(BuildContext context, WidgetRef ref, String type) async {
+  final categories = ref.read(customCategoriesProvider.notifier);
+  final name = await showNameDialog(context,
+      title: 'New $type category',
+      label: 'Category name',
+      hint: type == 'income' ? 'Freelance' : 'Pet care',
+      action: 'Add category',
+      validate: (v) => categories.validate(type, v));
+  if (name != null) categories.add(type, name);
+  return name;
 }
 
 class CategoriesScreen extends ConsumerWidget {
@@ -189,7 +143,7 @@ class CategoriesScreen extends ConsumerWidget {
             child: Column(children: [
               for (final c in ref.watch(categoriesProvider(type)))
                 ListTile(
-                  leading: CategoryBadge(c),
+                  leading: CategoryBadge(c, color: type == 'income' ? income : expense),
                   title: Text(c),
                   trailing: custom[type]!.contains(c)
                       ? IconButton(
@@ -204,7 +158,7 @@ class CategoriesScreen extends ConsumerWidget {
                 title: const Text('New category'),
                 iconColor: Theme.of(context).colorScheme.primary,
                 textColor: Theme.of(context).colorScheme.primary,
-                onTap: () => showNewCategoryDialog(context, type),
+                onTap: () => showNewCategoryDialog(context, ref, type),
               ),
             ]),
           ),

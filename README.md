@@ -3,11 +3,14 @@
 Offline personal budget tracker built with Flutter. Records are stored in SQLite on the device.
 
 ## Features
-- Monthly balance, income, expenses and budget progress
+- Safe to spend: what is left this month and per day
 - Expenses and income by category, with your own custom categories
 - Transaction history grouped by day
 - Monthly budgets per category
-- Spending report by category
+- Top spend areas, with the history of each category
+- Search across every month
+- Edit a transaction, copy its receipt or leave it out of totals
+- Split an expense equally and track who has paid back
 - Records from earlier versions are imported on first launch; Settings can clear all data
 - Light, dark and system themes, on phones, tablets and web
 

@@ -93,7 +93,8 @@ void main() {
     await clear(t); await seed(t);
     await launch(t, const Size(375, 812));
     await tap(t, find.text('History'));
-    await tap(t, find.byTooltip('Delete Transportation transaction'));
+    await tap(t, find.text('Transportation').last);
+    await tap(t, find.byTooltip('Delete'));
     await tap(t, btn('Delete'));
     final rows = await t.runAsync(() => AppDb.transactions(DateTime.now()));
     expect(rows!.length, 6);

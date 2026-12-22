@@ -9,6 +9,96 @@ import 'theme.dart';
 /// Lines digits up between rows of amounts.
 const moneyFigures = [FontFeature.tabularFigures()];
 
+/// Colored square with an icon or initials.
+class IconTile extends StatelessWidget {
+  final Color color;
+  final Widget Function(Color on) child;
+  final double size;
+  const IconTile({super.key, required this.color, required this.child, this.size = 40});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: size,
+        height: size,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(controlRadius)),
+        child: child(onAccent(color)),
+      );
+}
+
+/// Thick full-width band between sections of a page.
+class SectionBand extends StatelessWidget {
+  const SectionBand({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 8,
+        margin: const EdgeInsets.symmetric(vertical: 16),
+        decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHigh, borderRadius: BorderRadius.circular(4)),
+      );
+}
+
+/// Asks for one name. Returns the cleaned text, or null when cancelled.
+Future<String?> showNameDialog(BuildContext context,
+        {required String title,
+        required String label,
+        required String hint,
+        required String action,
+        required String? Function(String) validate}) =>
+    showDialog<String>(
+        context: context,
+        builder: (_) => _NameDialog(title: title, label: label, hint: hint, action: action, validate: validate));
+
+class _NameDialog extends StatefulWidget {
+  final String title, label, hint, action;
+  final String? Function(String) validate;
+  const _NameDialog(
+      {required this.title, required this.label, required this.hint, required this.action, required this.validate});
+  @override
+  State<_NameDialog> createState() => _NameDialogState();
+}
+
+class _NameDialogState extends State<_NameDialog> {
+  final _form = GlobalKey<FormState>();
+  final _name = TextEditingController();
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_form.currentState!.validate()) {
+      Navigator.pop(context, CustomCategoriesNotifier.clean(_name.text));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+        scrollable: true,
+        title: Text(widget.title),
+        content: Form(
+          key: _form,
+          child: TextFormField(
+            controller: _name,
+            autofocus: true,
+            maxLength: CustomCategoriesNotifier.maxLength,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            decoration: InputDecoration(labelText: widget.label, hintText: widget.hint),
+            validator: (v) => widget.validate(v ?? ''),
+            onFieldSubmitted: (_) => _submit(),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
+          FilledButton(onPressed: _submit, child: Text(widget.action)),
+        ],
+      );
+}
+
 class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsets padding;
@@ -81,17 +171,20 @@ class MonthBar extends ConsumerWidget {
 /// A page that shows one month of data: title, month switcher, then content,
 /// with loading and error handled the same way everywhere.
 class MonthPage<T> extends StatelessWidget {
-  final String title;
+  final String? title;
+  final List<Widget> actions;
   final AsyncValue<T> value;
   final VoidCallback onRetry;
   final Widget Function(T data) builder;
   const MonthPage(
-      {super.key, required this.title, required this.value, required this.onRetry, required this.builder});
+      {super.key, this.title, this.actions = const [], required this.value, required this.onRetry, required this.builder});
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(title: Text(title)),
-        body: Column(children: [
+        appBar: title == null ? null : AppBar(title: Text(title!), actions: actions),
+        body: SafeArea(
+            child: Column(children: [
+          if (title == null) const SizedBox(height: 8),
           const MonthBar(),
           Expanded(
             child: value.when(
@@ -105,7 +198,7 @@ class MonthPage<T> extends StatelessWidget {
               data: builder,
             ),
           ),
-        ]),
+        ])),
       );
 }
 

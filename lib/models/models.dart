@@ -6,9 +6,10 @@ class Tx {
   final String method;
   final String note;
   final DateTime date;
+  final bool excluded; // kept as a record, but left out of totals
 
   Tx({this.id, required this.type, required this.amount, required this.category,
-      required this.method, this.note = '', required this.date});
+      required this.method, this.note = '', required this.date, this.excluded = false});
 
   Map<String, Object?> toMap() => {
         'type': type,
@@ -17,6 +18,7 @@ class Tx {
         'method': method,
         'note': note,
         'date': date.toIso8601String(),
+        'excluded': excluded ? 1 : 0,
       };
 
   factory Tx.fromMap(Map<String, Object?> m) => Tx(
@@ -27,8 +29,26 @@ class Tx {
         method: m['method'] as String,
         note: (m['note'] as String?) ?? '',
         date: DateTime.parse(m['date'] as String),
+        excluded: m['excluded'] == 1,
       );
 }
+
+/// What one person owes the user for a shared expense.
+class SplitShare {
+  final int id;
+  final String person;
+  final int amount; // centavos
+  final bool paid;
+
+  SplitShare.fromMap(Map<String, Object?> m)
+      : id = m['id'] as int,
+        person = m['person'] as String,
+        amount = m['amount'] as int,
+        paid = m['paid'] == 1;
+}
+
+/// Each person's equal share, counting the user. Leftover centavos stay with the user.
+int equalShare(int amount, int others) => amount ~/ (others + 1);
 
 class Budget {
   final int? id;

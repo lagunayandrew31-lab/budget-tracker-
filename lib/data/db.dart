@@ -84,6 +84,7 @@ class AppDb {
     final d = await db;
     await deleteDatabase(await _path(_oldFile));
     await d.transaction((t) async {
+      await t.delete('splits');
       await t.delete('transactions');
       await t.delete('budgets');
     });
@@ -98,17 +99,26 @@ class AppDb {
 
   static Future<Database> _openFile() async => openDatabase(
         await _path(_file),
-        version: 1,
+        version: 2,
         onCreate: (d, v) async {
           await d.execute('CREATE TABLE transactions('
               'id INTEGER PRIMARY KEY AUTOINCREMENT, type TEXT NOT NULL, '
               'amount INTEGER NOT NULL, category TEXT NOT NULL, method TEXT NOT NULL, '
-              'note TEXT, date TEXT NOT NULL)');
+              'note TEXT, date TEXT NOT NULL, excluded INTEGER NOT NULL DEFAULT 0)');
+          await d.execute(_createSplits);
           await d.execute('CREATE TABLE budgets('
               'id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT NOT NULL, '
               'limit_amount INTEGER NOT NULL, month TEXT NOT NULL, UNIQUE(category, month))');
         },
+        onUpgrade: (d, from, to) async {
+          await d.execute('ALTER TABLE transactions ADD COLUMN excluded INTEGER NOT NULL DEFAULT 0');
+          await d.execute(_createSplits);
+        },
       );
+
+  static const _createSplits = 'CREATE TABLE splits('
+      'id INTEGER PRIMARY KEY AUTOINCREMENT, tx_id INTEGER NOT NULL, person TEXT NOT NULL, '
+      'amount INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, UNIQUE(tx_id, person))';
 
   static String _key(DateTime m) => '${m.year}-${m.month.toString().padLeft(2, '0')}';
 
@@ -126,8 +136,65 @@ class AppDb {
 
   static Future<void> insertTx(Tx t) async => (await db).insert('transactions', t.toMap());
 
-  static Future<void> deleteTx(int id) async =>
-      (await db).delete('transactions', where: 'id = ?', whereArgs: [id]);
+  static Future<Tx?> transaction(int id) async {
+    final rows = await (await db).query('transactions', where: 'id = ?', whereArgs: [id]);
+    return rows.isEmpty ? null : Tx.fromMap(rows.single);
+  }
+
+  /// Newest matches from every month.
+  static Future<List<Tx>> search(String text) async {
+    final q = '%${text.trim().replaceAllMapped(RegExp(r'[\\%_]'), (m) => '\\${m[0]}')}%';
+    final rows = await (await db).query('transactions',
+        where: r"category LIKE ? ESCAPE '\' OR note LIKE ? ESCAPE '\' OR method LIKE ? ESCAPE '\'",
+        whereArgs: [q, q, q],
+        orderBy: 'date DESC',
+        limit: 200);
+    return rows.map(Tx.fromMap).toList();
+  }
+
+  /// Saves an edit and keeps any split in step with the new amount.
+  static Future<void> updateTx(Tx t) async => (await db).transaction((d) async {
+        await d.update('transactions', t.toMap(), where: 'id = ?', whereArgs: [t.id]);
+        if (t.type != 'expense') {
+          await d.delete('splits', where: 'tx_id = ?', whereArgs: [t.id]);
+          return;
+        }
+        final people = await d.query('splits', where: 'tx_id = ?', whereArgs: [t.id]);
+        if (people.isEmpty) return;
+        await d.update('splits', {'amount': equalShare(t.amount, people.length)},
+            where: 'tx_id = ?', whereArgs: [t.id]);
+      });
+
+  static Future<void> setExcluded(int id, bool excluded) async => (await db)
+      .update('transactions', {'excluded': excluded ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
+
+  static Future<void> deleteTx(int id) async => (await db).transaction((d) async {
+        await d.delete('splits', where: 'tx_id = ?', whereArgs: [id]);
+        await d.delete('transactions', where: 'id = ?', whereArgs: [id]);
+      });
+
+  static Future<List<SplitShare>> splits(int txId) async {
+    final rows = await (await db).query('splits', where: 'tx_id = ?', whereArgs: [txId], orderBy: 'person');
+    return rows.map(SplitShare.fromMap).toList();
+  }
+
+  /// Splits [t] equally with [people]. Anyone already marked as paid back stays marked.
+  static Future<void> saveSplits(Tx t, Set<String> people) async => (await db).transaction((d) async {
+        final old = await d.query('splits', where: 'tx_id = ? AND paid = 1', whereArgs: [t.id]);
+        final paid = {for (final m in old) m['person']};
+        await d.delete('splits', where: 'tx_id = ?', whereArgs: [t.id]);
+        for (final person in people) {
+          await d.insert('splits', {
+            'tx_id': t.id,
+            'person': person,
+            'amount': equalShare(t.amount, people.length),
+            'paid': paid.contains(person) ? 1 : 0,
+          });
+        }
+      });
+
+  static Future<void> setSplitPaid(int id, bool paid) async =>
+      (await db).update('splits', {'paid': paid ? 1 : 0}, where: 'id = ?', whereArgs: [id]);
 
   static Future<List<Budget>> budgets(DateTime month) async {
     final rows = await (await db).query('budgets', where: 'month = ?', whereArgs: [_key(month)], orderBy: 'category');
