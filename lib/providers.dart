@@ -1,0 +1,112 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'data/db.dart';
+import 'models/models.dart';
+
+const expenseCategories = ['Food', 'Transportation', 'Bills', 'Shopping', 'Health', 'Education', 'Entertainment', 'Savings'];
+const incomeCategories = ['Salary', 'Business', 'Allowance', 'Other Income'];
+const paymentMethods = ['Cash', 'Bank transfer', 'Card', 'E-wallet'];
+
+final prefsProvider = Provider<SharedPreferences>((ref) => throw UnimplementedError());
+
+class ThemeNotifier extends Notifier<ThemeMode> {
+  @override
+  ThemeMode build() {
+    final v = ref.read(prefsProvider).getString('theme');
+    return ThemeMode.values.firstWhere((m) => m.name == v, orElse: () => ThemeMode.light);
+  }
+
+  void set(ThemeMode m) {
+    state = m;
+    ref.read(prefsProvider).setString('theme', m.name);
+  }
+}
+
+final themeProvider = NotifierProvider<ThemeNotifier, ThemeMode>(ThemeNotifier.new);
+
+/// Categories the user typed in themselves, keyed by transaction type
+/// ('expense' or 'income'). Transactions store the category name, so removing a
+/// custom category never changes past records.
+class CustomCategoriesNotifier extends Notifier<Map<String, List<String>>> {
+  static const maxLength = 24;
+  static String _key(String type) => 'custom_categories_$type';
+
+  @override
+  Map<String, List<String>> build() {
+    final prefs = ref.read(prefsProvider);
+    return {
+      for (final type in const ['expense', 'income']) type: prefs.getStringList(_key(type)) ?? const [],
+    };
+  }
+
+  static String clean(String name) => name.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Returns a message to show the user, or null when the name can be added.
+  String? validate(String type, String name) {
+    final n = clean(name);
+    if (n.isEmpty) return 'Enter a category name';
+    if (n.length > maxLength) return 'Use $maxLength characters or fewer';
+    final taken = [...defaultCategories(type), ...state[type]!];
+    if (taken.any((c) => c.toLowerCase() == n.toLowerCase())) return 'You already have this category';
+    return null;
+  }
+
+  void add(String type, String name) => _save(type, [...state[type]!, clean(name)]);
+
+  void remove(String type, String name) => _save(type, state[type]!.where((c) => c != name).toList());
+
+  void _save(String type, List<String> names) {
+    state = {...state, type: names};
+    ref.read(prefsProvider).setStringList(_key(type), names);
+  }
+}
+
+final customCategoriesProvider =
+    NotifierProvider<CustomCategoriesNotifier, Map<String, List<String>>>(CustomCategoriesNotifier.new);
+
+List<String> defaultCategories(String type) => type == 'income' ? incomeCategories : expenseCategories;
+
+/// Built-in categories followed by the user's own.
+final categoriesProvider = Provider.family<List<String>, String>(
+    (ref, type) => [...defaultCategories(type), ...ref.watch(customCategoriesProvider)[type]!]);
+
+final monthProvider = StateProvider<DateTime>((ref) {
+  final n = DateTime.now();
+  return DateTime(n.year, n.month);
+});
+
+final txProvider = FutureProvider<List<Tx>>((ref) => AppDb.transactions(ref.watch(monthProvider)));
+final budgetsProvider = FutureProvider<List<Budget>>((ref) => AppDb.budgets(ref.watch(monthProvider)));
+
+final spentProvider = Provider<Map<String, int>>((ref) {
+  final list = ref.watch(txProvider).maybeWhen(data: (d) => d, orElse: () => <Tx>[]);
+  final m = <String, int>{};
+  for (final t in list.where((t) => t.type == 'expense')) {
+    m[t.category] = (m[t.category] ?? 0) + t.amount;
+  }
+  return m;
+});
+
+int total(List<Tx> l, String type) => l.where((t) => t.type == type).fold(0, (a, t) => a + t.amount);
+
+final _fmt = NumberFormat.currency(locale: 'en_PH', symbol: '\u20B1');
+String money(int centavos) => _fmt.format(centavos / 100);
+
+/// Reads a typed peso amount as centavos. Null when it is not a usable amount.
+int? parseCentavos(String text) {
+  final n = double.tryParse(text.replaceAll(',', '').trim());
+  if (n == null || !n.isFinite || n > 1000000000) return null;
+  final c = (n * 100).round();
+  return c > 0 ? c : null;
+}
+
+/// 'Today', 'Yesterday' or a short date.
+String dayLabel(DateTime d) {
+  final n = DateTime.now();
+  final days = DateTime.utc(n.year, n.month, n.day).difference(DateTime.utc(d.year, d.month, d.day)).inDays;
+  if (days == 0) return 'Today';
+  if (days == 1) return 'Yesterday';
+  return d.year == n.year ? DateFormat('EEE, MMM d').format(d) : DateFormat('MMM d, y').format(d);
+}
