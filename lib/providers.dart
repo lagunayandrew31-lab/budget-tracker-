@@ -160,13 +160,44 @@ int? daysLeft(DateTime month) {
 
 int total(List<Tx> l, String type) => l.where((t) => t.type == type && !t.excluded).fold(0, (a, t) => a + t.amount);
 
-final _fmt = NumberFormat.currency(locale: 'en_PH', symbol: '\u20B1');
+enum Currency {
+  php('\u20B1'),
+  usd('\$');
+
+  final String symbol;
+  const Currency(this.symbol);
+}
+
+/// Which sign amounts are shown with. Changing it never converts saved amounts.
+class CurrencyNotifier extends Notifier<Currency> {
+  @override
+  Currency build() {
+    final v = ref.read(prefsProvider).getString('currency');
+    return _use(Currency.values.firstWhere((c) => c.name == v, orElse: () => Currency.php));
+  }
+
+  void set(Currency c) {
+    state = _use(c);
+    ref.read(prefsProvider).setString('currency', c.name);
+  }
+
+  static Currency _use(Currency c) {
+    _fmt = NumberFormat.currency(locale: 'en_PH', symbol: c.symbol);
+    return c;
+  }
+}
+
+final currencyProvider = NotifierProvider<CurrencyNotifier, Currency>(CurrencyNotifier.new);
+
+NumberFormat _fmt = NumberFormat.currency(locale: 'en_PH', symbol: Currency.php.symbol);
+
+/// Formats with the currency set by [currencyProvider]. Shell rebuilds its tabs when that changes.
 String money(int centavos) => _fmt.format(centavos / 100);
 
 /// An amount as the user would type it, for editing.
 String plainAmount(int centavos) => NumberFormat('0.##').format(centavos / 100);
 
-/// Reads a typed peso amount as centavos. Null when it is not a usable amount.
+/// Reads a typed amount as centavos (or cents). Null when it is not a usable amount.
 int? parseCentavos(String text) {
   final n = double.tryParse(text.replaceAll(',', '').trim());
   if (n == null || !n.isFinite || n > 1000000000) return null;

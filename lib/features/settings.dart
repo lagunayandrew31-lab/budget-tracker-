@@ -75,6 +75,31 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: 12),
         Panel(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('Currency', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: SegmentedButton<Currency>(
+                showSelectedIcon: false,
+                segments: [
+                  for (final c in Currency.values)
+                    ButtonSegment(value: c, label: Text('${c.symbol} ${c.name.toUpperCase()}')),
+                ],
+                selected: {ref.watch(currencyProvider)},
+                onSelectionChanged: (s) => ref.read(currencyProvider.notifier).set(s.first),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text('Only the sign changes. Saved amounts are not converted.',
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Theme.of(context).colorScheme.onSurfaceVariant)),
+          ]),
+        ),
+        const SizedBox(height: 12),
+        Panel(
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: link(Icons.label_outline, 'Categories', const CategoriesScreen(), 'Add or remove your own'),
         ),

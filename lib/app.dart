@@ -24,13 +24,13 @@ class BudgetApp extends ConsumerWidget {
   }
 }
 
-class Shell extends StatefulWidget {
+class Shell extends ConsumerStatefulWidget {
   const Shell({super.key});
   @override
-  State<Shell> createState() => _ShellState();
+  ConsumerState<Shell> createState() => _ShellState();
 }
 
-class _ShellState extends State<Shell> {
+class _ShellState extends ConsumerState<Shell> {
   static const _tabs = [
     (Icons.home_outlined, Icons.home, 'Home'),
     (Icons.receipt_long_outlined, Icons.receipt_long, 'History'),
@@ -59,11 +59,13 @@ class _ShellState extends State<Shell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 720;
+    final currency = ref.watch(currencyProvider);
+    // New keys make every tab that shows money rebuild with the new sign.
     final pages = IndexedStack(index: _index, children: [
-      HomeScreen(onSeeAll: () => _go(1)),
-      const TransactionsScreen(),
-      const BudgetsScreen(),
-      const TopSpendScreen(),
+      HomeScreen(key: ValueKey(('home', currency)), onSeeAll: () => _go(1)),
+      TransactionsScreen(key: ValueKey(('history', currency))),
+      BudgetsScreen(key: ValueKey(('budgets', currency))),
+      TopSpendScreen(key: ValueKey(('top', currency))),
       const SettingsScreen(),
     ]);
     return Scaffold(

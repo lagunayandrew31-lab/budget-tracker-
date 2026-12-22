@@ -123,4 +123,28 @@ void main() {
     await tap(t, find.text('Copy receipt'));
     expect(copied, contains('Income: ₱28,500.00'));
   });
+
+  testWidgets('dollar sign everywhere, amounts unchanged, remembered', (t) async {
+    await clear(t); await seed(t);
+    final prefs = await launch(t, const Size(375, 812));
+    for (final tab in ['History', 'Budgets', 'Top spend', 'Settings']) { await tap(t, find.text(tab)); }
+    await tap(t, find.text(r'$ USD'));
+    for (final (tab, amount) in [('Home', r'$2,674.75'), ('History', r'−$185.50'), ('Budgets', r'Over by $245.75'), ('Top spend', r'$7,825.25')]) {
+      await tap(t, find.text(tab));
+      expect(find.text(amount), findsOneWidget, reason: tab);
+      expect(find.textContaining('₱'), findsNothing, reason: tab);
+    }
+    await tap(t, find.text('Home'));
+    await tap(t, find.text('Add transaction'));
+    expect(find.text(r'$ '), findsOneWidget);
+    expect(find.textContaining('₱'), findsNothing);
+    await tap(t, find.byType(BackButton));
+    expect((await all(t)).fold(0, (a, x) => a + x.amount), 2850000 + 782525);
+    await launch(t, const Size(375, 812), prefs: {'currency': prefs.getString('currency')!});
+    expect(find.text(r'$2,674.75'), findsOneWidget);
+    await tap(t, find.text('Settings'));
+    await tap(t, find.text('₱ PHP'));
+    await tap(t, find.text('Home'));
+    expect(find.text('₱2,674.75'), findsOneWidget);
+  });
 }

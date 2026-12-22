@@ -262,15 +262,15 @@ class BudgetBar extends StatelessWidget {
   }
 }
 
-/// Peso amount input shared by transactions and budgets.
-class AmountField extends StatelessWidget {
+/// Amount input shared by transactions and budgets.
+class AmountField extends ConsumerWidget {
   final TextEditingController controller;
   final String label;
   final bool autofocus;
   const AmountField({super.key, required this.controller, required this.label, this.autofocus = false});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final style = Theme.of(context).textTheme.headlineSmall?.copyWith(fontFeatures: moneyFigures);
     return TextFormField(
       controller: controller,
@@ -278,7 +278,7 @@ class AmountField extends StatelessWidget {
       style: style,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
       inputFormatters: [
-        // Ignore anything that would stop this being a peso amount.
+        // Ignore anything that would stop this being an amount.
         TextInputFormatter.withFunction((old, next) =>
             RegExp(r'^[\d,]*\.?\d{0,2}$').hasMatch(next.text) ? next : old),
       ],
@@ -288,7 +288,7 @@ class AmountField extends StatelessWidget {
         hintStyle: style?.copyWith(
             fontWeight: FontWeight.w400, color: Theme.of(context).colorScheme.onSurfaceVariant),
         floatingLabelBehavior: FloatingLabelBehavior.always,
-        prefixText: '\u20B1 ',
+        prefixText: '${ref.watch(currencyProvider).symbol} ',
         prefixStyle: style,
       ),
       validator: (v) {
