@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# The site loads CanvasKit from its CDN, so the bundled copy is not needed
+/dist/canvaskit/
+/dist/.last_build_id

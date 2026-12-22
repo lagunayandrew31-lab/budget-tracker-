@@ -23,3 +23,10 @@ flutter test
 ```
 
 Before publishing, replace the placeholder contact email in `lib/features/legal.dart`.
+
+## Deploy the web version
+Cloudflare does not include Flutter, so the built site is committed in `dist/`.
+After changing the app, rebuild it and commit `dist/` with your changes:
+```
+flutter build web -o dist
+```
